@@ -1,27 +1,40 @@
-# Matt Pocock's skills: single-file bundle for GitHub Copilot
+# Matt Pocock's skills: single-file bundle for GitHub Copilot and Claude Code
 
-Every file from the `skills/engineering/` and `skills/productivity/` folders of [mattpocock/skills](https://github.com/mattpocock/skills), commit `1fffdf0` (2026-12-09), in one file. **27 skills, 52 files** (the repo's MIT license included). Left out: the `agents/openai.yaml` files (OpenAI Codex settings) and the two category `README.md` files.
-
-File contents are unchanged from the repo.
+Every file from the `skills/engineering/` and `skills/productivity/` folders of [mattpocock/skills](https://github.com/mattpocock/skills), commit `1fffdf0` (2026-12-09), in one file: **27 skills, 52 files** (the repo's MIT license included), about 211 KB. Left out: the `agents/openai.yaml` files (OpenAI Codex settings) and the two category `README.md` files. File contents are unchanged from the repo.
 
 ## For you (the human)
 
 1. Save this file in the root of your workspace as `mattpocock-skills-bundle.md`.
-2. Open Copilot Chat, switch to **Agent** mode, and send:
+2. In Copilot Chat (in **Agent** mode) or in Claude Code, send this, keeping the agent names that apply:
 
-   > Follow the instructions for GitHub Copilot in #file:mattpocock-skills-bundle.md
+   > Read the "Instructions for the agent" section at the top of mattpocock-skills-bundle.md and follow it. I use Copilot / Claude Code / both in this repo.
 
-   Point Copilot at the file rather than pasting it into chat: it is long (about 211 KB) and may be cut off.
-3. When it's done, type `/skills` in chat to check that the skills are listed. Start a new chat if they aren't.
+3. Check that the skills are there: in Copilot, start a new chat and type `/skills`; in Claude Code, start a new session and type `/`.
 4. You can delete this bundle file afterwards.
+
+If you use both agents, the skills go in `.claude/skills/`, a folder both of them read, so there is only one copy to maintain.
 
 Two files are shell scripts: `diagnosing-bugs/scripts/hitl-loop.template.sh` and `wizard/template.sh`. They are templates the skills copy from, and nothing runs them on its own. Review them, or delete those two skills, if your environment requires it.
 
-## Instructions for GitHub Copilot
+## Instructions for the agent
 
-You are rebuilding a folder of agent skills from this file. Follow these steps in order.
+You are GitHub Copilot or Claude Code, rebuilding a folder of agent skills from this file. Do not read past the [Manifest](#manifest) unless a step sends you there.
 
-**Target folder:** `.github/skills/` at the root of the open workspace, unless the user named a different folder. Every path below is relative to the target folder.
+### Step 0: Pick the layout
+
+Work out which agent you are: GitHub Copilot (in VS Code, Visual Studio, JetBrains or the Copilot CLI) or Claude Code. If the user's message says which agents will use these skills in this repo, pick the layout from that. Otherwise ask exactly one question, then wait for the answer:
+
+> Will you use these skills with Copilot, Claude Code, or both in this repo?
+
+If you are some other agent, tell the user this bundle covers Copilot and Claude Code, and ask which layout to use.
+
+| Layout | Skills folder | Step 4 |
+|---|---|---|
+| Copilot | `.github/skills/` | Add the Copilot block to `.github/copilot-instructions.md`. |
+| Claude Code | `.claude/skills/` | Nothing to add. These skills were written for Claude Code. |
+| Both | `.claude/skills/`, which Copilot also reads | Add the Copilot block, with `.claude/skills/` as the path. |
+
+Every path in this bundle is relative to the skills folder of the chosen layout.
 
 **How files are stored.** Each file in the [Files](#files) section looks like this (indented here so this example is not picked up as a real file):
 
@@ -31,55 +44,72 @@ You are rebuilding a folder of agent skills from this file. Follow these steps i
     ````
     <!-- END FILE -->
 
-The file's content is every line between the opening fence line (four backticks plus a language word) and the closing fence line (four backticks alone). Do not include the fence lines themselves. Files can contain their own three-backtick code blocks; those are part of the content.
+The content is every line between the opening fence line (four backticks plus a language word) and the closing fence line (four backticks alone), without the fence lines. Files can contain their own three-backtick code blocks; those are part of the content. A marker that ends in ` | executable -->` is a script that must be made executable.
 
 ### Step 1: Check for conflicts
 
-If any target file already exists, list those paths and ask the user before overwriting them. Otherwise continue without asking.
+Look for a skill folder with the same name as one in the [Manifest](#manifest) in any skills folder of this repo: `.github/skills/`, `.claude/skills/` and `.agents/skills/`. Copilot reads all three, so a second copy anywhere shows up twice. `tdd/` and `teach/` are the likely ones if Lauren Tan's pstack is installed.
+
+If there are none, go to Step 2. If there are, list them and ask the user, for each one, whether to:
+
+- **Keep the existing one.** If it is in the chosen skills folder, run Step 2 with `--skip-existing`. If it is in another skills folder, delete this bundle's copy of that skill after Step 2, so only one copy exists.
+- **Replace it with this bundle's.** Before Step 2, move the existing skill folder out of the skills folders, to `skills-replaced/<name>/` next to the folder it was in, so it is not deleted.
 
 ### Step 2: Create the files
 
-**Preferred: run a script.** It copies every file exactly. If you can run terminal commands and `python3` (or `python`) is available, save the script below as a temporary file outside the target folder and run it with two arguments: the path to this bundle and the target folder. It uses only the standard library and writes UTF-8 files with LF line endings.
+**Preferred: run a script.** It copies every file exactly. If you can run terminal commands and `python3` (or `python`) is available, save the script below as a temporary file outside the repo's skill folders and run it with two arguments: the path to this bundle and the chosen skills folder. Add `--skip-existing` if Step 1 calls for it. It uses only the standard library, writes UTF-8 files with LF line endings, and marks scripts executable on macOS and Linux.
 
 ```python
-import pathlib, re, sys
+import os, pathlib, re, sys
 
-bundle_path = pathlib.Path(sys.argv[1])
-target = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else ".github/skills")
+args = sys.argv[1:]
+skip_existing = "--skip-existing" in args
+args = [a for a in args if a != "--skip-existing"]
+bundle_path = pathlib.Path(args[0])
+target = pathlib.Path(args[1] if len(args) > 1 else ".github/skills")
 text = bundle_path.read_text(encoding="utf-8").replace("\r\n", "\n")
 pattern = re.compile(
-    r"^<!-- FILE: (.+?) -->\n(`{4,})[^\n]*\n(.*?)\n\2\n<!-- END FILE -->$",
+    r"^<!-- FILE: (.+?)( \| executable)? -->\n(`{4,})[^\n]*\n(.*?)\n\3\n<!-- END FILE -->$",
     re.S | re.M,
 )
-count = 0
-for rel_path, _fence, body in pattern.findall(text):
+written, skipped = 0, []
+for rel_path, executable, _fence, body in pattern.findall(text):
     out = target / rel_path
+    if skip_existing and out.exists():
+        skipped.append(rel_path)
+        continue
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(body + "\n")
-    count += 1
-print(f"Wrote {count} files to {target}")
+    if executable and os.name != "nt":
+        out.chmod(out.stat().st_mode | 0o111)
+    written += 1
+print(f"Wrote {written} files to {target}")
+for p in skipped:
+    print(f"Skipped (already exists): {p}")
 ```
 
-If Python is not available, write and run an equivalent PowerShell or shell script that follows the same rule. Only if you cannot run any script, create each file yourself, copying its content character for character: no summarizing, no shortening, no fixing of typos or formatting, and keep the YAML frontmatter (the block between `---` lines) at the very top of each `SKILL.md`.
+If Python is not available, write and run an equivalent PowerShell or shell script that follows the same rules. Only if you cannot run any script, create each file yourself from the Files section, a section at a time, copying its content character for character: no summarizing, no shortening, no fixing of typos or formatting, and keep the YAML frontmatter (the block between `---` lines) at the very top of each file.
 
 ### Step 3: Verify
 
-Check that exactly **52 files** were written and that each file's line count matches the [Manifest](#manifest). If a count is off, recreate that file from this bundle and check again. Report any file you could not fix.
+Check that **52 files** were written, minus any that `--skip-existing` reported, and that each file's line count matches the [Manifest](#manifest). If a file is wrong, recreate it from this bundle and check again. Report any file you could not fix.
 
-### Step 4: Make cross-skill references work in Copilot
+### Step 4: Copilot only: make cross-skill references work
 
-Several skills tell the agent to "call the Skill tool" with another skill's name. That wording comes from Claude Code. Do not edit the skill files. Instead, add the block below to `.github/copilot-instructions.md`, creating that file if it doesn't exist. If it exists, append the block at the end and leave the rest unchanged. If the user chose a target folder other than `.github/skills/`, use that folder in the block.
+Skip this step in the Claude Code layout.
+
+Several skills tell the agent to "call the Skill tool" with another skill's name. That is Claude Code's wording. Do not edit the skill files. Instead, add the block below to `.github/copilot-instructions.md`, creating that file if it doesn't exist. If it exists, append the block at the end and leave the rest unchanged. Write the chosen skills folder where the block says `<skills folder>`.
 
 ```markdown
-## Agent skills
+## Agent skills (GitHub Copilot)
 
-Skills live in `.github/skills/<name>/SKILL.md`. When a skill says to call the Skill tool with a skill name (for example "grilling"), read and follow `.github/skills/<name>/SKILL.md`, including any files it links to.
+Skills live in `<skills folder>/<name>/SKILL.md`. When a skill says to call the Skill tool with a skill name (for example "grilling"), read and follow `<skills folder>/<name>/SKILL.md`, including any files it links to.
 ```
 
 ### Step 5: Report
 
-Tell the user how many files and skills were created and where, whether `.github/copilot-instructions.md` was created or changed, and anything that failed. Do not run any of the skills or their scripts.
+Tell the user which layout you used, how many files and skills were created and where, which conflicts were kept or replaced, whether `.github/copilot-instructions.md` was created or changed, and anything that failed. Do not run any of the skills or their scripts.
 
 ## Manifest
 
