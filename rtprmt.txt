@@ -1,0 +1,27 @@
+/grill-with-docs
+
+I'm starting a project called ratchet. The goal is to turn recurring PR review feedback in our data science monorepo into deterministic tools (checks, scaffolds, CLI commands), so reviewers and AI agents stop making the same corrections by hand and code review can focus on modeling decisions.
+
+Context:
+- Our data science team builds all models in one monorepo, hosted on [GitHub / GitLab / Azure DevOps].
+- The monorepo is split by business category, which we call "pillars." Each pillar contains its own models and shared data pipelines.
+- PRs are reviewed by the MLOps team, data engineers, and other data scientists.
+- ratchet is a separate repo. It reads from the monorepo but doesn't live inside it.
+
+The approach, inspired by Lauren Tan (poteto): every repeated correction should become something deterministic, in this order of preference:
+1. Repo structure that makes the wrong thing hard to write
+2. Static checks (types, lint rules, import boundaries between pillars)
+3. Runtime verification (e.g. a `ratchet verify` command that runs a model end to end on sample data)
+4. Prose (skills, AGENTS.md), only for judgment calls
+Human review then focuses on modeling decisions.
+
+Scope for this session is the first slice only:
+1. Collect PR review comments from the monorepo with context: comment text, file path, pillar, the reviewer's team (not their name), the code the comment was on, and whether the code changed afterward.
+2. Classify each comment by category and by "could a tool have caught this?"
+3. Produce a ranked report of recurring mechanical feedback, broken down by pillar and reviewer team.
+
+Don't design the checks themselves yet. That comes after we've seen the data.
+
+Constraints: review comments are internal, and reviewer names must not appear in any output. I plan to tell reviewers about this project before running it on their comments.
+
+Push hardest on two things: what counts as a "correction" (versus discussion or a question), and how we classify comments so the categories are actually useful.
